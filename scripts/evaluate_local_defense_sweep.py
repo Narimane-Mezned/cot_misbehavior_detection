@@ -18,7 +18,7 @@ FEATURE_NAMES = ["x", "y", "vx", "vy", "yaw", "point_count", "is_camera_visible"
 Z_THRESHOLDS = [1.0, 1.5, 2.0, 2.5, 3.0, 4.0]
 N_SEEDS = 3
 CALIBRATION_SIZE = 300
-N_PROBES = 20
+N_PROBES = 60
 
 
 def clean_windows_via_local_consistency(windows, z_threshold):
@@ -66,7 +66,12 @@ def run_seed_trial(target, train_windows, all_windows, seed):
     k = min(N_PROBES, len(flagged))
     if k == 0:
         return None
-    probes = [w for w, s in flagged[:k]]
+    try:
+        _rngp = np.random.default_rng(seed)
+    except NameError:
+        _rngp = np.random.default_rng(len(flagged))
+    _pk = _rngp.choice(len(flagged), size=min(N_PROBES, len(flagged)), replace=False)
+    probes = [flagged[i][0] for i in _pk]
 
     results = {"seed": seed, "clean_threshold": clean_threshold, "n_flagged": len(flagged),
                "n_probes": k, "by_z": {}}

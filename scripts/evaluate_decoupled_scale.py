@@ -16,7 +16,7 @@ from src.attacks.adversarial_ml_attacks.backdoor_attack import create_backdoor_a
 
 FEATURE_NAMES = ["x", "y", "vx", "vy", "yaw", "point_count", "is_camera_visible", "distance_to_ego"]
 CALIBRATION_SIZE = 300
-N_PROBES = 20
+N_PROBES = 60
 N_SEEDS = 3
 Z_LOCAL = 1.5
 
@@ -149,7 +149,12 @@ def main():
         k = min(N_PROBES, len(flagged))
         if k == 0:
             continue
-        probes = [w for w, _ in flagged[:k]]
+        try:
+            _rngp = np.random.default_rng(seed)
+        except NameError:
+            _rngp = np.random.default_rng(len(flagged))
+        _pk = _rngp.choice(len(flagged), size=min(N_PROBES, len(flagged)), replace=False)
+        probes = [flagged[i][0] for i in _pk]
         print(f"[seed {seed}] baseline threshold {base_thr:.3f}, {len(flagged)} flagged, {k} probes")
 
         for name, decouple, est in configs:

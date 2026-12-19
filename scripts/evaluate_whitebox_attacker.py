@@ -142,7 +142,12 @@ def run_seed(target, train_windows, all_windows, seed, k_ref, mean, std, device)
                      key=lambda p: p[1], reverse=True)
     if not flagged:
         return None
-    probes = [np.asarray(w, dtype=np.float32) for w, _ in flagged[:N_PROBES]]
+    try:
+        _rngp = np.random.default_rng(seed)
+    except NameError:
+        _rngp = np.random.default_rng(len(flagged))
+    _pk = _rngp.choice(len(flagged), size=min(N_PROBES, len(flagged)), replace=False)
+    probes = [np.asarray(flagged[i][0], dtype=np.float32) for i in _pk]
     print(f"[seed {seed}] threshold {clean_thr:.3f}, {len(flagged)} flagged, "
           f"{len(probes)} probes", flush=True)
 

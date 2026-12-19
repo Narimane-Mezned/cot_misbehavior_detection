@@ -171,6 +171,35 @@ def main():
         device=device)
 
     _cache = {}
+    _fa_cache = {}
+
+    def fa_for(seed, p, calib, sc_old):
+        """False alarms for (seed, passes), measured on ONE scale.
+
+        The published version compared window scores cached under the
+        UNFILTERED feature_mae against a threshold derived from the FILTERED
+        one. score_all() calls target.calibrate(), which RESETS feature_mae,
+        so those are two different scales and the comparison mixes them.
+
+        Here the windows are rescored under the same calibration that
+        produced the threshold. Both numbers are returned so the correction
+        is visible: (as published, corrected).
+
+        Cost: one full scoring pass per (seed, passes) rather than per seed.
+        It does not depend on the contamination fraction, because `cleaned`
+        is derived from the UNPOISONED calibration set.
+        """
+        key = (seed, p)
+        if key not in _fa_cache:
+            cleaned, _ = filter_passes(np.stack(calib), p)
+            thr = est_median_mad(
+                score_all(target, [cleaned[i] for i in range(len(cleaned))]), k_ref)
+            print(f"[rescore] all {len(all_windows)} windows, seed {seed}, {p} pass",
+                  flush=True)
+            sc_same = np.asarray([target.raw_score(w) for w in all_windows])
+            _fa_cache[key] = (100.0 * float((sc_old > thr).mean()),
+                              100.0 * float((sc_same > thr).mean()))
+        return _fa_cache[key]
 
     def setup(seed):
         """The calibration draw, the probe set and thewindow scores depend only on
@@ -199,13 +228,12 @@ def main():
     for p in PASSES:
         sweep[p] = {}
         for frac in FRACTIONS:
-            hid, fas = [], []
+            hid, fas, fas_old = [], [], []
             for seed in SEEDS:
                 rng, calib, probes, sc = setup(seed)
-                cleaned, _ = filter_passes(np.stack(calib), p)
-                thr_clean = est_median_mad(
-                    score_all(target, [cleaned[i] for i in range(len(cleaned))]), k_ref)
-                fas.append(100.0 * float((sc > thr_clean).mean()))
+                fa_old, fa_new = fa_for(seed, p, calib, sc)
+                fas_old.append(fa_old)
+                fas.append(fa_new)
                 h = 0
                 for probe in probes:
                     po = poison_full(calib, probe.mean(axis=0), frac, rng)
@@ -215,9 +243,11 @@ def main():
                         h += 1
                 hid.append(100.0 * h / len(probes))
             sweep[p][frac] = {"attack": float(np.mean(hid)), "sd": float(np.std(hid)),
-                              "fa": float(np.mean(fas))}
+                              "fa": float(np.mean(fas)),
+                              "fa_as_published": float(np.mean(fas_old))}
             print(f"[{p} pass] {int(frac*100):>3}%  attack {np.mean(hid):5.1f} "
-                  f"+/- {np.std(hid):4.1f}   FA {np.mean(fas):5.2f}", flush=True)
+                  f"+/- {np.std(hid):4.1f}   FA {np.mean(fas):5.2f}"
+                  f"   (as published {np.mean(fas_old):5.2f})", flush=True)
         print(flush=True)
 
     # ---- part 2: adaptive adversaries ------------------------------------

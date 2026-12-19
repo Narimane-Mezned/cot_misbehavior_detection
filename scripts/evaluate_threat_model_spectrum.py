@@ -17,7 +17,7 @@ from src.attacks.adversarial_ml_attacks.backdoor_attack import create_backdoor_a
 FEATURE_NAMES = ["x", "y", "vx", "vy", "yaw", "point_count", "is_camera_visible", "distance_to_ego"]
 N_SEEDS = 3
 CALIBRATION_SIZE = 300
-N_PROBES = 20
+N_PROBES = 60
 Z_THRESHOLD = 1.5
 
 
@@ -72,11 +72,13 @@ def run_trial(target, train_windows, all_windows, seed):
 
     scores = [target.raw_score(w) for w in all_windows]
     flagged = [(w, s) for w, s in zip(all_windows, scores) if s > clean_threshold]
-    flagged.sort(key=lambda p: p[1], reverse=True)
     k = min(N_PROBES, len(flagged))
     if k == 0:
         return None
-    probes = [w for w, s in flagged[:k]]
+    pick = rng.choice(len(flagged), size=k, replace=False)
+    probes = [flagged[i][0] for i in pick]
+    _sk = float(np.median([flagged[i][1] for i in pick])) / float(np.median([x[1] for x in flagged]))
+    print('[seed', seed, ']', k, 'random probes of', len(flagged), 'flagged, skew', round(_sk, 2), flush=True)
     all_flagged = [w for w, s in flagged]
 
     out = {"seed": seed, "clean_threshold": clean_threshold,

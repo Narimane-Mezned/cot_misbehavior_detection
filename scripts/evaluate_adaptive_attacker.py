@@ -16,7 +16,7 @@ from src.attacks.adversarial_ml_attacks.pampos_target_wrapper import PAMPOSTarge
 Z_LOCAL = 1.5
 CALIBRATION_SIZE = 300
 FRACTION_POISONED = 0.15
-N_PROBES = 20
+N_PROBES = 60
 SEEDS = [0, 1, 2]
 ALPHAS = [0.5, 0.7, 0.9, 1.1, 1.5]
 
@@ -104,7 +104,12 @@ def run_seed(target, train_windows, all_windows, seed, k_ref):
                      key=lambda p: p[1], reverse=True)
     if not flagged:
         return None
-    probes = [w for w, _ in flagged[:N_PROBES]]
+    try:
+        _rngp = np.random.default_rng(seed)
+    except NameError:
+        _rngp = np.random.default_rng(len(flagged))
+    _pk = _rngp.choice(len(flagged), size=min(N_PROBES, len(flagged)), replace=False)
+    probes = [flagged[i][0] for i in _pk]
 
     _, baseline_removal, _ = clean_local(calib)
 

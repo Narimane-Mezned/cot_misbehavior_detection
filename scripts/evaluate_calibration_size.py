@@ -16,7 +16,7 @@ from src.attacks.adversarial_ml_attacks.pampos_target_wrapper import PAMPOSTarge
 Z_LOCAL = 1.5
 SIZES = [100, 300, 1000, 3000]
 FRACTION_POISONED = 0.15
-N_PROBES = 20
+N_PROBES = 60
 SEEDS = [0, 1, 2]
 
 
@@ -81,7 +81,12 @@ def run(target, train_windows, all_windows, size, seed):
                      key=lambda p: p[1], reverse=True)
     if not flagged:
         return None
-    probes = [np.asarray(w, dtype=np.float32) for w, _ in flagged[:N_PROBES]]
+    try:
+        _rngp = np.random.default_rng(seed)
+    except NameError:
+        _rngp = np.random.default_rng(len(flagged))
+    _pk = _rngp.choice(len(flagged), size=min(N_PROBES, len(flagged)), replace=False)
+    probes = [np.asarray(flagged[i][0], dtype=np.float32) for i in _pk]
 
     undef = dfn = 0
     for probe in probes:
