@@ -31,3 +31,18 @@ Thumbs.db
 # Env
 .env
 data/attack_trajectories/
+
+# Run logs and patch backups (Dec 2026)
+*.log
+*.bak
+*.bak2
+*.bakp
+
+# All generated outputs
+outputs/
+
+# Large generated corpora
+data/raw/
+data/attack_trajectories_injected/
+data/attack_trajectories_injected_large/
+data/attack_trajectories_v2/
